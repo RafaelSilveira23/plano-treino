@@ -279,6 +279,8 @@ button.chipb[aria-pressed="true"] { background: var(--ink); color: var(--card); 
 label.btn-foto { border-radius: 12px; }
 a.aviso-resumo { border-radius: 16px; font-weight: 600; color: var(--accent); }
 .rever { border-color: var(--accent); border-radius: 18px; }
+.ponte { display: flex; flex-direction: column; gap: 8px; }
+a.btn-link { font-weight: 600; border-radius: 12px; background: var(--ink); color: var(--card); padding: 9px 14px; text-decoration: none; }
 .rotulo-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .rot-tit { margin: 0; font-weight: 600; font-size: .9rem; }
 label.sec-foto { background: var(--ink); color: var(--card); }
@@ -801,6 +803,45 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
       "\nSe houver dados de alimentação ou sono, inclui uma linha sobre isso face ao objetivo (para a idade dele o ideal são 8 a 9 h de sono).";
   }
 
+  // ---------- ponte com a versão do Claude (só no site do GitHub) ----------
+  const MARCA_REF = "PLANO-TREINO-REFEICAO ";
+  const URL_CLAUDE = "https://claude.ai/artifact/4PRpwCpJYUJ8hXHPFRnV9s#calorias";
+  let colar = false;
+
+  function blocoPonteClaude(bm) {
+    const box = el("div", "ponte");
+    box.appendChild(el("p", "nota", "Para estimar com foto (prato ou rótulo), usa o Claude e traz a refeição para aqui:"));
+    const ac = el("div", "acoes");
+    const lk = el("a", "btn-link", "Tirar foto no Claude ↗"); lk.href = URL_CLAUDE; lk.target = "_blank"; lk.rel = "noopener";
+    const bc = el("button", null, "Colar do Claude"); bc.type = "button";
+    bc.addEventListener("click", () => { colar = !colar; render(); });
+    ac.append(lk, bc, bm); box.appendChild(ac);
+    if (colar) {
+      const tx = el("textarea", "descr"); tx.id = "colar-ref"; tx.rows = 3; tx.placeholder = "Cola aqui o que copiaste no Claude";
+      const erro = el("p", "nota");
+      const ok = el("button", null, "Abrir refeição"); ok.type = "button";
+      const ler = () => {
+        const t = tx.value; const i = t.indexOf("{");
+        try {
+          if (t.indexOf(MARCA_REF.trim()) < 0 || i < 0) throw 0;
+          const d = JSON.parse(t.slice(i));
+          const itens = (Array.isArray(d.itens) ? d.itens : []).slice(0, 30).map((x) => ({
+            n: String(x.n || "Alimento").slice(0, 60), qtd: String(x.qtd || "").slice(0, 30),
+            kcal: Math.max(0, Math.round(+x.kcal || 0)), prot: Math.max(0, Math.round(+x.prot || 0)) }));
+          if (!itens.length) throw 0;
+          rever = { tipo: Math.max(0, TIPOS.indexOf(d.tipo)), itens, nota: "" };
+          colar = false; render();
+        } catch (e) { erro.textContent = "Isto não parece uma refeição copiada do Claude. No Claude, carrega em \"Copiar para o site do GitHub\" e cola aqui."; }
+      };
+      ok.addEventListener("click", ler);
+      tx.addEventListener("paste", () => setTimeout(ler, 50));
+      const a2 = el("div", "acoes"); a2.appendChild(ok);
+      box.append(tx, a2, erro);
+    }
+    box.appendChild(el("p", "nota", "Passos: no Claude tira a foto, confirma e carrega em \"Copiar para o site do GitHub\". Volta aqui, carrega em \"Colar do Claude\" e cola."));
+    return box;
+  }
+
   // ---------- produtos com rótulo ----------
   let rotulo = null;          // produto lido à espera de confirmação {nome, kcal100, prot100, porcao, unid, qtd, nota}
   let aLerRotulo = false;
@@ -921,7 +962,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
         r.appendChild(x); li.appendChild(r); ul.appendChild(li);
       });
       gest.appendChild(ul); box.appendChild(gest);
-    } else if (!sampleFn) box.appendChild(el("p", "nota", "A leitura de rótulos com foto só funciona na versão do Claude."));
+    } else if (!sampleFn) box.appendChild(el("p", "nota", "Para ler um rótulo com foto, usa «Tirar foto no Claude» (em cima) e cola aqui o resultado."));
     box.appendChild(saida);
     return box;
   }
@@ -1136,6 +1177,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
       const bm = el("button", "sec", "Adicionar à mão"); bm.type = "button";
       bm.addEventListener("click", () => { const h = new Date().getHours(); rever = { tipo: h < 11 ? 0 : h < 15 ? 1 : h < 18 ? 2 : 3, itens: [{ n: "", qtd: "", kcal: 0, prot: 0 }], nota: "" }; render(); });
       if (sampleFn) { ac.append(lf, be, bm); br.append(tx, ac); }
+      else if (!window.claude) br.appendChild(blocoPonteClaude(bm));
       else { ac.append(bm); br.append(el("p", "nota", "A estimativa com foto ou texto só funciona na versão do Claude. Aqui adiciona os alimentos à mão."), ac); }
       br.appendChild(saida);
     }
@@ -1181,6 +1223,21 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
     });
     const can = el("button", "sec", "Cancelar"); can.type = "button"; can.addEventListener("click", () => { rever = null; render(); });
     ac.append(ok, mais, can); box.appendChild(ac);
+    if (window.claude) {
+      // levar a refeição para o site do GitHub
+      const cp = el("button", "sec", "Copiar para o site do GitHub"); cp.type = "button";
+      const fb = el("textarea", "descr"); fb.readOnly = true; fb.rows = 3; fb.hidden = true; fb.id = "copia-ref";
+      const msg = el("p", "nota");
+      cp.addEventListener("click", () => {
+        const itens = rever.itens.filter((i) => String(i.n).trim() || i.kcal > 0).map((i) => ({ n: String(i.n).trim() || "Alimento", qtd: i.qtd || "", kcal: +i.kcal || 0, prot: +i.prot || 0 }));
+        const txt = MARCA_REF + JSON.stringify({ tipo: TIPOS[rever.tipo] || "Refeição", itens });
+        const falhou = () => { fb.hidden = false; fb.value = txt; fb.focus(); fb.select(); msg.textContent = "Seleciona este texto, copia e cola no site do GitHub."; };
+        try {
+          navigator.clipboard.writeText(txt).then(() => { msg.textContent = "Copiado. No site do GitHub carrega em \"Colar do Claude\"."; }, falhou);
+        } catch (e) { falhou(); }
+      });
+      box.append(cp, fb, msg);
+    }
     return box;
   }
 
