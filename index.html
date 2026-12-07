@@ -652,6 +652,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
   // ---------- calorias ----------
   // calorias do hóquei por intensidade (valores escolhidos pelo Rafael)
   const HOQUEI = { treino: { baixa: 200, media: 300, alta: 500 }, jogo: { baixa: 500, media: 750, alta: 1000 } };
+  const EDFISICA = { baixa: 200, media: 300, alta: 400 };   // aula de Educação Física
   // dados: perfil {peso, altura, idade, sexo, objetivo}; dias { "AAAA-MM-DD": {d, refeicoes:[{id,tipo,itens:[{n,qtd,kcal,prot}]}], hoquei, hoqueiMin, ginasio, ginasioMin, passos} }
   let perfil = {}, diasN = {};
   let perfilRef = null, diasCol = null;
@@ -735,6 +736,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
     const gin = x.ginasio === true || (x.ginasio == null && treinouPesos(d));
     if (gin) g += 4 * kg * ((+x.ginasioMin || 60) / 60); // musculação
     if (x.hoquei === "treino" || x.hoquei === "jogo") g += HOQUEI[x.hoquei][x.hoqueiInt || "media"];
+    if (x.ef === true) g += EDFISICA[x.efInt || "media"];
     (x.cardio || []).forEach((c) => { g += kcalCardio(c); });
     return Math.round(g / 10) * 10;
   }
@@ -786,11 +788,11 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
   }
 
   function resumoNut(seg) {
-    let n = 0, k = 0, p = 0, def = 0, exc = 0, jogos = 0, treinos = 0, passos = 0, np = 0, sono = 0, ns = 0, mal = 0, cN = 0, cMin = 0, cK = 0;
+    let n = 0, k = 0, p = 0, def = 0, exc = 0, jogos = 0, treinos = 0, passos = 0, np = 0, sono = 0, ns = 0, mal = 0, cN = 0, cMin = 0, cK = 0, aulasEF = 0;
     for (let i = 0; i < 7; i++) {
       const d = somaDias(seg, i), t = totais(d), x = diasN[d] || {}, s = saldoInfo(d);
       if (t.n) { n++; k += t.kcal; p += t.prot; if (s && s.cls === "def") def++; if (s && s.cls === "exc") exc++; }
-      if (x.hoquei === "jogo") jogos++; if (x.hoquei === "treino") treinos++;
+      if (x.hoquei === "jogo") jogos++; if (x.hoquei === "treino") treinos++; if (x.ef === true) aulasEF++;
       if (x.passos > 0) { passos += x.passos; np++; }
       if (x.sono > 0) { sono += x.sono; ns++; if (x.sonoQ === "mal") mal++; }
       (x.cardio || []).forEach((c) => { cN++; cMin += +c.min || 0; cK += kcalCardio(c); });
@@ -798,7 +800,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
     const mp = metaProt();
     return "Alimentação e atividade da semana (objetivo: " + (perfil.objetivo || "não definido") + "):\n" +
       (n ? "- Dias com comida registada: " + n + "; média " + Math.round(k / n) + " kcal e " + Math.round(p / n) + " g de proteína" + (mp ? " (meta " + mp + " g)" : "") + "\n- Dias em défice: " + def + "; em excedente: " + exc + " (estimativa)\n" : "- Sem comida registada.\n") +
-      "- Hóquei: " + treinos + " treino(s), " + jogos + " jogo(s)" + (np ? "; média de " + Math.round(passos / np) + " passos/dia" : "") +
+      "- Hóquei: " + treinos + " treino(s), " + jogos + " jogo(s); Educação Física: " + aulasEF + " aula(s)" +(np ? "; média de " + Math.round(passos / np) + " passos/dia" : "") +
       "\n- Cardio: " + (cMin ? cN + " sessão(ões), " + cMin + " min, ~" + Math.round(cK) + " kcal" : "nenhum") +
       "\n- Sono: " + (ns ?"média de " + (Math.round(sono / ns * 10) / 10) + " h em " + ns + " noite(s); " + mal + " noite(s) a dormir mal" : "sem registo") +
       "\nSe houver dados de alimentação ou sono, inclui uma linha sobre isso face ao objetivo (para a idade dele o ideal são 8 a 9 h de sono).";
@@ -1054,7 +1056,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
       "Sessão: " + (NOME_C[c.tipo] || c.tipo) + ", " + c.min + " min, " + Math.round(kcalCardio(c)) + " kcal" + (c.kcal > 0 ? " (valor da máquina)" : " (estimativa)") + ".\n" +
       "Comentário dele: " + (c.coment ? "\"" + c.coment + "\"" : "(nenhum)") + "\n" +
       "Objetivo: " + ({ ganhar: "ganhar massa muscular", perder: "perder gordura", manter: "manter o peso" }[perfil.objetivo] || "não definido") + (perfil.peso ? ", peso " + perfil.peso + " kg" : "") + "\n" +
-      "Hoje: hóquei " + ({ treino: "treino", jogo: "jogo" }[x.hoquei] ? { treino: "treino", jogo: "jogo" }[x.hoquei] + " de intensidade " + ({ baixa: "baixa", media: "média", alta: "alta" }[x.hoqueiInt || "media"]) + " (~" + HOQUEI[x.hoquei][x.hoqueiInt || "media"] + " kcal)" : "não") + ", ginásio " + ((x.ginasio === true || (x.ginasio == null && treinouPesos(d))) ? "sim" : "não") +
+      "Hoje: hóquei " + ({ treino: "treino", jogo: "jogo" }[x.hoquei] ? { treino: "treino", jogo: "jogo" }[x.hoquei] + " de intensidade " + ({ baixa: "baixa", media: "média", alta: "alta" }[x.hoqueiInt || "media"]) + " (~" + HOQUEI[x.hoquei][x.hoqueiInt || "media"] + " kcal)" : "não") + (x.ef === true ? ", aula de Educação Física (~" + EDFISICA[x.efInt || "media"] + " kcal)" : "") + ", ginásio " + ((x.ginasio === true || (x.ginasio == null && treinouPesos(d))) ? "sim" : "não") +
       (x.passos ? ", " + x.passos + " passos" : "") + (x.sono ? ", dormiu " + x.sono + " h" : "") + (outros ? ", outro cardio hoje: " + outros : "") + "\n" +
       "Comida registada até agora: " + (t.n ? t.kcal + " kcal e " + t.prot + " g de proteína" + (mp ? " (meta " + mp + " g)" : "") : "nada ainda") + "\n" +
       (g != null ? "Gasto estimado do dia (já com este cardio): ~" + g + " kcal" + (sd ? "; saldo " + sd.s + " kcal (" + sd.rot + ")" : "") : "Gasto do dia: desconhecido (perfil incompleto)");
@@ -1132,6 +1134,18 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
         ci.appendChild(botaoSel(r + " · " + HOQUEI[x.hoquei][v], (x.hoqueiInt || "media") === v, () => { x.hoqueiInt = v; guardarDia(calDia); render(); })));
       li.appendChild(ci); bd.appendChild(li);
       bd.appendChild(el("small", "nota", "kcal gastas no " + x.hoquei + " conforme a intensidade."));
+    }
+    const le = el("div", "pergunta"); le.appendChild(el("span", "q", "Educação Física?"));
+    const ce = el("div", "chips");
+    ce.appendChild(botaoSel("Sim", x.ef === true, () => { x.ef = true; guardarDia(calDia); render(); }));
+    ce.appendChild(botaoSel("Não", x.ef !== true, () => { x.ef = false; delete x.efInt; guardarDia(calDia); render(); }));
+    le.appendChild(ce); bd.appendChild(le);
+    if (x.ef === true) {
+      const lei = el("div", "pergunta"); lei.appendChild(el("span", "q", "Intensidade da aula?"));
+      const cei = el("div", "chips");
+      [["baixa", "Pouca"], ["media", "Média"], ["alta", "Muita"]].forEach(([v, r]) =>
+        cei.appendChild(botaoSel(r + " · " + EDFISICA[v], (x.efInt || "media") === v, () => { x.efInt = v; guardarDia(calDia); render(); })));
+      lei.appendChild(cei); bd.appendChild(lei);
     }
     const lg = el("div", "pergunta"); lg.appendChild(el("span", "q", "Ginásio?"));
     const cg = el("div", "chips");
