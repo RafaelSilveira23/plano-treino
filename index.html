@@ -650,6 +650,8 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
   }
 
   // ---------- calorias ----------
+  // calorias do hóquei por intensidade (valores escolhidos pelo Rafael)
+  const HOQUEI = { treino: { baixa: 200, media: 300, alta: 500 }, jogo: { baixa: 500, media: 750, alta: 1000 } };
   // dados: perfil {peso, altura, idade, sexo, objetivo}; dias { "AAAA-MM-DD": {d, refeicoes:[{id,tipo,itens:[{n,qtd,kcal,prot}]}], hoquei, hoqueiMin, ginasio, ginasioMin, passos} }
   let perfil = {}, diasN = {};
   let perfilRef = null, diasCol = null;
@@ -732,8 +734,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
     g += (+x.passos || 0) * 0.0005 * kg;                 // passos
     const gin = x.ginasio === true || (x.ginasio == null && treinouPesos(d));
     if (gin) g += 4 * kg * ((+x.ginasioMin || 60) / 60); // musculação
-    if (x.hoquei === "treino") g += 6 * kg * ((+x.hoqueiMin || 90) / 60);
-    if (x.hoquei === "jogo") g += 8 * kg * ((+x.hoqueiMin || 60) / 60);
+    if (x.hoquei === "treino" || x.hoquei === "jogo") g += HOQUEI[x.hoquei][x.hoqueiInt || "media"];
     (x.cardio || []).forEach((c) => { g += kcalCardio(c); });
     return Math.round(g / 10) * 10;
   }
@@ -1053,7 +1054,7 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
       "Sessão: " + (NOME_C[c.tipo] || c.tipo) + ", " + c.min + " min, " + Math.round(kcalCardio(c)) + " kcal" + (c.kcal > 0 ? " (valor da máquina)" : " (estimativa)") + ".\n" +
       "Comentário dele: " + (c.coment ? "\"" + c.coment + "\"" : "(nenhum)") + "\n" +
       "Objetivo: " + ({ ganhar: "ganhar massa muscular", perder: "perder gordura", manter: "manter o peso" }[perfil.objetivo] || "não definido") + (perfil.peso ? ", peso " + perfil.peso + " kg" : "") + "\n" +
-      "Hoje: hóquei " + ({ treino: "treino", jogo: "jogo" }[x.hoquei] || "não") + ", ginásio " + ((x.ginasio === true || (x.ginasio == null && treinouPesos(d))) ? "sim" : "não") +
+      "Hoje: hóquei " + ({ treino: "treino", jogo: "jogo" }[x.hoquei] ? { treino: "treino", jogo: "jogo" }[x.hoquei] + " de intensidade " + ({ baixa: "baixa", media: "média", alta: "alta" }[x.hoqueiInt || "media"]) + " (~" + HOQUEI[x.hoquei][x.hoqueiInt || "media"] + " kcal)" : "não") + ", ginásio " + ((x.ginasio === true || (x.ginasio == null && treinouPesos(d))) ? "sim" : "não") +
       (x.passos ? ", " + x.passos + " passos" : "") + (x.sono ? ", dormiu " + x.sono + " h" : "") + (outros ? ", outro cardio hoje: " + outros : "") + "\n" +
       "Comida registada até agora: " + (t.n ? t.kcal + " kcal e " + t.prot + " g de proteína" + (mp ? " (meta " + mp + " g)" : "") : "nada ainda") + "\n" +
       (g != null ? "Gasto estimado do dia (já com este cardio): ~" + g + " kcal" + (sd ? "; saldo " + sd.s + " kcal (" + sd.rot + ")" : "") : "Gasto do dia: desconhecido (perfil incompleto)");
@@ -1124,7 +1125,14 @@ details.prod-gerir button.x { border: 0; background: none; color: var(--muted); 
     const ch = el("div", "chips");
     [["nao", "Nada"], ["treino", "Treino"], ["jogo", "Jogo"]].forEach(([v, r]) => ch.appendChild(botaoSel(r, (x.hoquei || "nao") === v, () => { x.hoquei = v; if (v === "nao") delete x.hoqueiMin; guardarDia(calDia); render(); })));
     lh.appendChild(ch); bd.appendChild(lh);
-    if (x.hoquei === "treino" || x.hoquei === "jogo") bd.appendChild(campoNum("hmin-" + calDia, "Minutos a jogar/treinar", x.hoqueiMin, (v) => { x.hoqueiMin = v; guardarDia(calDia); render(); }, x.hoquei === "jogo" ? "60" : "90"));
+    if (x.hoquei === "treino" || x.hoquei === "jogo") {
+      const li = el("div", "pergunta"); li.appendChild(el("span", "q", "Intensidade?"));
+      const ci = el("div", "chips");
+      [["baixa", "Baixa"], ["media", "Média"], ["alta", "Alta"]].forEach(([v, r]) =>
+        ci.appendChild(botaoSel(r + " · " + HOQUEI[x.hoquei][v], (x.hoqueiInt || "media") === v, () => { x.hoqueiInt = v; guardarDia(calDia); render(); })));
+      li.appendChild(ci); bd.appendChild(li);
+      bd.appendChild(el("small", "nota", "kcal gastas no " + x.hoquei + " conforme a intensidade."));
+    }
     const lg = el("div", "pergunta"); lg.appendChild(el("span", "q", "Ginásio?"));
     const cg = el("div", "chips");
     const auto = x.ginasio == null && treinouPesos(calDia);
